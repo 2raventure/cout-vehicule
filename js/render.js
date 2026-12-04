@@ -4,8 +4,9 @@
 
 import { PARK_COSTS } from "./config.js";
 import { fmt } from "./utils.js";
+import { data } from "./data.js";
 import {
-  isHdF, isIDF, isParis, isPACA, isMar, isBdx, isLyon, isNts, isGrn,
+  dp, isHdF, isIDF, isParis, isPACA, isMar, isBdx, isLyon, isNts, isGrn,
   isSIMOUV, getVMTaux, getAOMDirEntry
 } from "./geo.js";
 import { state } from "./state.js";
@@ -68,6 +69,20 @@ export function showAOM(aom) {
   document.getElementById("aom_vm_line").innerHTML = aom.vm != null
     ? "Taux de versement mobilité : <strong style='color:var(--t)'>" + aom.vm + " %</strong>"
     : "<span style='color:#999'>Taux non renseigné — contactez votre autorité organisatrice de mobilité</span>";
+}
+
+// Réseau de transport en commun du département (data/tc.json).
+// Exception CASA : réseau Envibus (et non Lignes d'Azur, réseau de Nice Métropole).
+export function showTC(cp) {
+  let tc = data.tc[dp(cp)];
+  if (state.cp_aom && state.cp_aom.name === "CA de Sophia Antipolis") {
+    tc = { name: "Envibus", url: "https://www.envibus.fr/" };
+  }
+  const box = document.getElementById("tc_box");
+  if (!tc) { box.classList.remove("vis"); return; }
+  box.classList.add("vis");
+  document.getElementById("tc_name").textContent = tc.name;
+  document.getElementById("tc_url").href = tc.url;
 }
 
 export function updateVMCard() {

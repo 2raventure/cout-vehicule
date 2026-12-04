@@ -41,7 +41,7 @@ before(async () => {
   Object.defineProperty(globalThis, "location", { value: window.location, configurable: true });
 
   globalThis.fetch = async (url) => {
-    const m = String(url).match(/^data\/(aom|aomdir|cp|dept)\.json$/);
+    const m = String(url).match(/^data\/(aom|aomdir|cp|dept|tc)\.json$/);
     if (m) {
       return {
         ok: true,
@@ -68,6 +68,25 @@ test("code postal input → AOM box visible", async () => {
   fire(cp, "input");
   assert.ok(document.getElementById("aombox").classList.contains("vis"));
   assert.match(document.getElementById("aom_name").textContent, /Lille/);
+});
+
+test("code postal → réseau TC (ilévia 59, exception Envibus CASA)", () => {
+  const cp = document.getElementById("cp_in");
+  cp.value = "59000";
+  fire(cp, "input");
+  const box = document.getElementById("tc_box");
+  assert.ok(box.classList.contains("vis"));
+  assert.equal(document.getElementById("tc_name").textContent, "ilévia");
+  assert.equal(document.getElementById("tc_url").href, "https://www.ilevia.fr/");
+
+  cp.value = "06270"; // Sophia Antipolis → Envibus, pas Lignes d'Azur
+  fire(cp, "input");
+  assert.equal(document.getElementById("tc_name").textContent, "Envibus");
+  assert.equal(document.getElementById("tc_url").href, "https://www.envibus.fr/");
+
+  cp.value = "99999"; // dept 99 absent de tc.json → box masquée
+  fire(cp, "input");
+  assert.ok(!box.classList.contains("vis"));
 });
 
 test("select type_park → bascule park_nb_row / park_loue_row sans erreur", () => {

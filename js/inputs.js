@@ -6,7 +6,7 @@ import { MODAL_KEYS } from "./config.js";
 import { lookupAOM } from "./geo.js";
 import { state } from "./state.js";
 import {
-  showAOM, updateVMCard, updateOblig0, updateModalTips,
+  showAOM, showTC, updateVMCard, updateOblig0, updateModalTips,
   updateParkInfo, updateHuwart
 } from "./render.js";
 import { calc } from "./calc.js";
@@ -48,8 +48,8 @@ export function syncPark(src) {
 // ─── AOM (code postal + taux VM) ───────────────────────────────────────────────
 export function onCP(v) {
   state.cp_val = v;
-  if (v.length === 5) { state.cp_aom = lookupAOM(v); showAOM(state.cp_aom); }
-  else { state.cp_aom = null; document.getElementById("aombox").classList.remove("vis"); }
+  if (v.length === 5) { state.cp_aom = lookupAOM(v); showAOM(state.cp_aom); showTC(v); }
+  else { state.cp_aom = null; document.getElementById("aombox").classList.remove("vis"); document.getElementById("tc_box").classList.remove("vis"); }
   document.getElementById("cb_aom_name").textContent = state.cp_aom ? state.cp_aom.name : "—";
   updateVMCard(); calc();
 }

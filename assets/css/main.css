@@ -407,6 +407,20 @@ input[type=range]::-webkit-slider-thumb {
   font-size: .89rem
 }
 
+.tc-box {
+  background: #fff8e1;
+  border: 1.5px solid var(--or);
+  border-radius: 8px;
+  padding: 8px 11px;
+  margin-top: 7px;
+  font-size: .79rem;
+  display: none
+}
+
+.tc-box.vis {
+  display: block
+}
+
 .vm-card {
   background: var(--vc);
   border: 1.5px solid var(--t);

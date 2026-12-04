@@ -102,7 +102,7 @@ fails at `loadData()` (an error banner is shown by design). Use
 ## Data updates
 
 `data/*.json` are verbatim reference extracts (BANATIC AOM list, CP→AOM
-mapping, dept fallback, AOM directory). Regenerate them wholesale from the
+mapping, dept fallback, AOM directory, TC networks per dept). Regenerate them wholesale from the
 source dataset — don't hand-edit rows. Shapes are documented in the README.
 
 ## Release

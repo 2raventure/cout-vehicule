@@ -4,8 +4,9 @@
 //   cp     — code postal → [indice AOM, ville, taux VM spécifique?]
 //   dept   — département → indice AOM (fallback)
 //   aomdir — annuaire détaillé des AOM (dispositifs locaux), par département
+//   tc     — réseau de transport en commun par département (nom + site)
 
-export const data = { aom: null, cp: null, dept: null, aomdir: null };
+export const data = { aom: null, cp: null, dept: null, aomdir: null, tc: null };
 
 export async function loadData() {
   const keys = Object.keys(data);

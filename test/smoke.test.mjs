@@ -31,7 +31,7 @@ before(async () => {
   // fetch : data/*.json → disque ; autres URL → succès générique (Brevo, Supabase)
   globalThis.fetch = async (url) => {
     const u = String(url);
-    const m = u.match(/^data\/(aom|aomdir|cp|dept)\.json$/);
+    const m = u.match(/^data\/(aom|aomdir|cp|dept|tc)\.json$/);
     if (m) {
       return {
         ok: true,

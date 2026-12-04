@@ -21,6 +21,7 @@ data/               reference datasets loaded at startup (fetch)
   cp.json           code postal → [indice AOM, ville, taux VM?]
   dept.json         département → indice AOM (fallback)
   aomdir.json       annuaire AOM détaillé (dispositifs locaux)
+  tc.json           réseaux de transport en commun par département
 js/                 ES modules (loaded by index.html via js/main.js)
   config.js         BREVO / STORE / constants
   state.js          shared mutable state
