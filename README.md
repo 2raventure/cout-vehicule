@@ -54,7 +54,7 @@ Tests (dev-only dependencies) :
 
 ```bash
 npm install          # once — installs jsdom
-npm test             # node --test test/
+npm test             # node --test test/*.test.mjs
 ```
 
 ## Release flow

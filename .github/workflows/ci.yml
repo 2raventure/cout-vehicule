@@ -24,4 +24,4 @@ jobs:
       - name: Syntax check
         run: for f in js/*.js; do node --check "$f"; done
       - name: Smoke tests
-        run: node --test test/
+        run: node --test test/*.test.mjs
