@@ -1,53 +1,123 @@
-# Calculateurs de mobilité — 2R Aventure
+# CalMob — Calculateur Mobilité Employeur (2R Aventure)
 
-Collection of standalone, self-contained HTML widgets (vanilla JS + inline CSS, no build step, no dependencies) for simulating and comparing mobility costs in France. Each file can be opened directly in a browser or embedded in a page — the widgets use a transparent background and a `max-width` of ~700px, so they are designed to be dropped into a site (e.g. via iframe/WordPress).
+Static web app (vanilla JS + ES modules, no build step) for simulating and
+comparing employer mobility costs in France. A 7-step wizard (Accueil →
+Structure → Déplacements → Flotte & Budget → RH → Contact → Bilan) produces
+an employer mobility assessment: estimated mobility costs, a savings action
+plan, and regulatory obligations (PDME).
 
-## Files
+Deployed on GitHub Pages: <https://2raventure.github.io/cout-vehicule/>
 
-| File | Purpose |
-|------|---------|
-| `index.html` | **Main tool — "CalMob / Bilan Mobilité Employeur"**. 7-step wizard (Accueil → Structure → Déplacements → Flotte & Budget → RH → Contact → Bilan) producing an employer mobility assessment: estimated mobility costs, a savings action plan, and regulatory obligations (PDME). Embeds French reference datasets as JSON: postal codes, departments, AOM/intercommunalités (BANATIC) and public transport networks. Step 5 optionally sends the contact to **Brevo** via sibforms endpoints (see `BREVO` config in the file). Step 6 archives a full snapshot to **Supabase** (see `STORE` config and [Data store](#data-store-supabase)). |
-| `supabase/schema.sql` | DDL for the `calmob_snapshots` cold-store table + RLS policies. Run once in the Supabase SQL Editor. |
+## Structure
 
-### Archived (`archives/`)
+```
+index.html          markup only — 7 wizard screens + bilan tabs
+assets/
+  css/main.css      styles (brand: dark teal #004A4F / teal #3ECDC5, Asap)
+  img/              images
+  favicon.svg
+data/               reference datasets loaded at startup (fetch)
+  aom.json          autorités organisatrices de mobilité (BANATIC)
+  cp.json           code postal → [indice AOM, ville, taux VM?]
+  dept.json         département → indice AOM (fallback)
+  aomdir.json       annuaire AOM détaillé (dispositifs locaux)
+js/                 ES modules (loaded by index.html via js/main.js)
+  config.js         BREVO / STORE / constants
+  state.js          shared mutable state
+  data.js           dataset loading
+  utils.js          fmt / field helpers
+  geo.js            régions, lookupAOM, getVMTaux, isSIMOUV, getAOMDirEntry
+  inputs.js         handlers des champs (étapes 1–4)
+  calc.js           moteur de calcul
+  render.js         rendus DOM (KPI, obligations, ressources, FAQ)
+  eco.js            plan d'action (leviers, économies)
+  services.js       Brevo (étape 5) + Supabase store (étape 6)
+  nav.js            stepper, onglets, accordéons
+  pdf.js            export PDF du bilan
+  main.js           bootstrap : loadData → bindings → init
+test/               smoke tests (node --test + jsdom, dev only)
+supabase/schema.sql DDL for the calmob_snapshots cold-store table + RLS
+```
 
-Older single-purpose widgets kept for reference — no longer maintained.
+## Dev
 
-| File | Purpose |
-|------|---------|
-| `archives/calculateur_mobilite_LS.html` | **Social leasing ("leasing social") wizard**. Eligibility check for the ~95 €/month EV leasing scheme, alternatives for short trips (bike), and guided dossier preparation. |
-| `archives/calculateur_mobilite_salaries.html` | **Employee mobility budget calculator**. Simulates the real cost of a personal vehicle, compares alternatives (transit, bike, carpooling/car-sharing), checks social-leasing eligibility and available subsidies. |
-| `archives/mobilite_etudiante_parents.html` | **Student mobility variant**, aimed at students and their parents: cost of a student car vs. alternatives, plus a pros/cons section for parents. |
-| `archives/calculateur_mobilite_salarie_v2.html` | Minimal mode-comparison widget: annual cost across modes (solo car at 0.33 €/km, carpooling, transit, shared EV, classic/e-bike/cargo bike) driven by distance and work-days sliders. |
-| `archives/calculateur_mobilite_v4.html` | Identical duplicate of `archives/calculateur_mobilite_salarie_v2.html`. |
+Requires any static HTTP server (ES modules + fetch don't work over `file://`):
 
-## Tech notes
+```bash
+npm run dev          # npx serve .
+# ou : python3 -m http.server 8000
+```
 
-- Single-file HTML: markup, styles and logic are all inline.
-- Brand palette: dark teal `#004A4F` / teal `#3ECDC5` on cream `#FBF7F3`, Asap font (Google Fonts).
-- All content is in French; cost figures are in EUR with `fr-FR` formatting.
-- **Brevo capture** (main tool): step-5 contact info is POSTed to a Brevo subscription-form endpoint (`BREVO.URL` in the file) when at least one consent box is checked; `CONSENT_AOM` / `CONSENT_NL` flag attributes record which. Unchecked boxes or invalid email = nothing sent.
-- **Snapshot store** (main tool): on reaching the Bilan step, a full session snapshot (all inputs, computed results, action-plan selections) is appended to Supabase — see [Data store](#data-store-supabase). Contact fields (PII) are only included when at least one consent box is checked; otherwise the row is anonymous. Silent, never blocks navigation.
-- Git history is maintained via GitHub web uploads ("Update/Add files via upload") — commits are coarse-grained per file.
+Then open <http://localhost:3000> (or :8000).
+
+Tests (dev-only dependencies) :
+
+```bash
+npm install          # once — installs jsdom
+npm test             # node --test test/
+```
+
+## Release flow
+
+- Daily work happens on **`develop`** (or feature branches merged into it).
+- Merging `develop` → **`main`** triggers `.github/workflows/release.yml`:
+  smoke tests → tag `vYYYY.MM.DD` (+ GitHub Release with auto notes) →
+  deploy to GitHub Pages.
+- `.github/workflows/ci.yml` runs the same smoke tests on pushes to
+  `develop` and on pull requests.
+- **Prerequisite (one-time)**: set *Settings → Pages → Source = "GitHub
+  Actions"* on `2raventure/cout-vehicule`. The deploy job publishes only
+  `index.html`, `assets/`, `data/`, `js/` (README, tests and `supabase/`
+  stay out of the public artifact).
+
+## Integrations
+
+- **Brevo capture** (step 5): contact info is POSTed to a Brevo
+  subscription-form endpoint (`BREVO` in `js/config.js`) when at least one
+  consent box is checked; `CONSENT_AOM` / `CONSENT_NL` flag attributes
+  record which. Unchecked boxes or invalid email = nothing sent.
+- **Snapshot store** (step 6): on reaching the Bilan step, a full session
+  snapshot (all inputs, computed results, action-plan selections) is
+  appended to Supabase (`STORE` in `js/config.js`). Contact fields (PII)
+  are only included when at least one consent box is checked; otherwise
+  the row is anonymous. Silent, never blocks navigation.
+- Content is in French; cost figures are in EUR with `fr-FR` formatting.
 
 ## Data store (Supabase)
 
-Every session that reaches the Bilan step is stored in `calmob_snapshots` — a cold store for later analysis (SQL, exports, BI tools). Rows are **append-only**: one row per send, `session_id` groups snapshots from the same browser session (take the latest `created_at` per session for the current state). Identical repeat visits are deduplicated client-side. Contact fields (`payload.contact`, `email` column) are only populated when at least one step-5 consent box is checked — `consent_aom`/`consent_nl` flag which.
+Every session that reaches the Bilan step is stored in `calmob_snapshots` —
+a cold store for later analysis (SQL, exports, BI tools). Rows are
+**append-only**: one row per send, `session_id` groups snapshots from the
+same browser session (take the latest `created_at` per session for the
+current state). Identical repeat visits are deduplicated client-side.
+Contact fields (`payload.contact`, `email` column) are only populated when
+at least one step-5 consent box is checked — `consent_aom`/`consent_nl`
+flag which.
 
-Row shape: a few queryable columns (`email`, `code_postal`, `aom`, `secteur`, `nb_sal`, `grand_total`, `consent_*`, timestamps) plus a `payload` jsonb column holding the complete snapshot — `contact`, `geo`, `inputs`, `results`, `eco`, `meta`.
+Row shape: a few queryable columns (`email`, `code_postal`, `aom`,
+`secteur`, `nb_sal`, `grand_total`, `consent_*`, timestamps) plus a
+`payload` jsonb column holding the complete snapshot — `contact`, `geo`,
+`inputs`, `results`, `eco`, `meta`.
 
 ### Setup (one-time)
 
 1. Create a free [Supabase](https://supabase.com) project.
 2. SQL Editor → run [`supabase/schema.sql`](supabase/schema.sql).
-3. Settings → API → copy the **Project URL** and the **`anon` `public`** key into `STORE.URL` / `STORE.KEY` in `index.html` (leave empty to disable).
+3. Settings → API → copy the **Project URL** and the **`anon` `public`**
+   key into `STORE.URL` / `STORE.KEY` in `js/config.js` (leave empty to
+   disable).
 4. Push to `main` — GitHub Pages redeploys automatically.
 
 ### Security notes
 
-- The `publishable` key is public by design; grants + RLS give it **INSERT only — no SELECT/UPDATE**, so nobody can read or modify the table with the key embedded in the widget.
-- Reads require the `service_role`/`secret` key or the SQL Editor (dashboard) — keep the secret key out of the repo and the widget.
-- Endpoint is publicly writable (same exposure as the Brevo form URL): junk inserts are possible. Rows can't be read back or altered, and `session_id` is a random UUID per page load.
+- The `publishable` key is public by design; grants + RLS give it **INSERT
+  only — no SELECT/UPDATE**, so nobody can read or modify the table with
+  the key embedded in the widget.
+- Reads require the `service_role`/`secret` key or the SQL Editor
+  (dashboard) — keep the secret key out of the repo and the widget.
+- Endpoint is publicly writable (same exposure as the Brevo form URL):
+  junk inserts are possible. Rows can't be read back or altered, and
+  `session_id` is a random UUID per page load.
 
 ### Querying
 
@@ -79,12 +149,7 @@ curl -X POST "https://<project-ref>.supabase.co/rest/v1/calmob_snapshots" \
 # → 201. A GET on the same URL returns 401 (write-only).
 ```
 
-## Usage
+## Embed
 
-Open any file in a browser:
-
-```bash
-open index.html
-```
-
-To embed a widget, iframe the file and size the frame to at least ~700px wide.
+To embed the widget in a page (e.g. WordPress), iframe the deployed URL and
+size the frame to at least ~700px wide.
