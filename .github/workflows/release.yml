@@ -1,0 +1,91 @@
+name: Release & Deploy
+
+# Pipeline de release officielle : chaque push sur main (merge de develop)
+# lance les tests, crée un tag daté + une GitHub Release, puis déploie
+# sur GitHub Pages.
+#
+# Prérequis : Settings → Pages → Source = "GitHub Actions" sur le dépôt.
+# (Si la source reste en mode legacy "Deploy from a branch", supprimer le
+# job deploy — la branche main est déjà publiée automatiquement.)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dev dependencies
+        run: npm ci
+      - name: Syntax check
+        run: for f in js/*.js; do node --check "$f"; done
+      - name: Smoke tests
+        run: node --test test/*.test.mjs
+
+  release:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          TAG="v$(date +'%Y.%m.%d')"
+          if git rev-parse -q --verify "refs/tags/$TAG" >/dev/null; then
+            TAG="$TAG-r$RUN_NUMBER"
+          fi
+          gh release create "$TAG" --generate-notes --title "Release $TAG"
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+        id: release
+
+  deploy:
+    needs: release
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Collect site files
+        run: |
+          mkdir _site
+          cp index.html .nojekyll _site/
+          cp -r assets data js _site/
+      - name: Setup Pages
+        uses: actions/configure-pages@v5
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: "_site"
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
