@@ -109,6 +109,7 @@ source dataset — don't hand-edit rows. Shapes are documented in the README.
 
 Merging `develop` → `main` runs `.github/workflows/release.yml`:
 tests → tag `vYYYY.MM.DD` + GitHub Release → Pages deploy (artifact =
-`index.html`, `assets/`, `data/`, `js/` only). Prerequisite, one-time:
+`index.html`, `calculateur_mobilite_2raventure.html` redirect stub,
+`assets/`, `data/`, `js/` only). Prerequisite, one-time:
 repo *Settings → Pages → Source = "GitHub Actions"*. After a release,
 verify <https://2raventure.github.io/cout-vehicule/>.

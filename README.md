@@ -68,8 +68,9 @@ npm test             # node --test test/*.test.mjs
   `develop` and on pull requests.
 - **Prerequisite (one-time)**: set *Settings → Pages → Source = "GitHub
   Actions"* on `2raventure/cout-vehicule`. The deploy job publishes only
-  `index.html`, `assets/`, `data/`, `js/` (README, tests and `supabase/`
-  stay out of the public artifact).
+  `index.html`, `calculateur_mobilite_2raventure.html` (redirect stub to
+  `/cout-vehicule/`), `assets/`, `data/`, `js/` (README, tests and
+  `supabase/` stay out of the public artifact).
 
 ## Integrations
 
