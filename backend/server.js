@@ -192,7 +192,8 @@ async function exportRows(u) {
 
 const csvCell = (v) => {
   if (v == null) return "";
-  const s = typeof v === "object" ? JSON.stringify(v) : String(v);
+  const s = v instanceof Date ? v.toISOString()
+    : typeof v === "object" ? JSON.stringify(v) : String(v);
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
@@ -211,7 +212,7 @@ function flatten(v, prefix, out) {
     } else {
       for (const k of Object.keys(v)) flatten(v[k], prefix ? `${prefix}.${k}` : k, out);
     }
-  } else {
+  } else if (v != null) {
     out[prefix] = v;
   }
 }
