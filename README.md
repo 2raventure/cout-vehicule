@@ -112,7 +112,9 @@ Row shape: a few queryable columns (`email`, `code_postal`, `aom`,
 `https://cout-vehicule.abc-lab.dev/admin` — Basic Auth (credentials in the
 stack `.env` on leto). Snapshot list (option "latest per session"),
 per-row JSON detail, CSV/JSON export (`;`-delimited CSV with UTF-8 BOM,
-Excel-FR friendly).
+Excel-FR friendly; the `payload` JSON is exploded into one column per
+field — dot paths like `inputs.nb_sal`, `results.grand`, `contact.email`,
+`eco.sl_velo.net`).
 
 ### Setup (leto)
 

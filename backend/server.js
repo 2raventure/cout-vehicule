@@ -196,7 +196,25 @@ const csvCell = (v) => {
   return /[;"\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
 };
 
-const CSV_COLS = ["id", "created_at", "updated_at", "session_id", "email", "code_postal", "aom", "secteur", "nb_sal", "grand_total", "consent_aom", "consent_nl", "payload"];
+const CSV_BASE_COLS = ["id", "created_at", "updated_at", "session_id", "email", "code_postal", "aom", "secteur", "nb_sal", "grand_total", "consent_aom", "consent_nl"];
+
+// Aplatit payload en colonnes "a.b.c" — objets imbriqués concaténés par ".",
+// tableaux indexés par item.id quand présent (eco.sl_velo.net…), sinon par
+// position. L'union des clés de toutes les lignes forme les colonnes.
+function flatten(v, prefix, out) {
+  if (v && typeof v === "object") {
+    if (Array.isArray(v)) {
+      v.forEach((item, i) => {
+        const k = item && typeof item === "object" && item.id != null ? item.id : i;
+        flatten(item, prefix ? `${prefix}.${k}` : String(k), out);
+      });
+    } else {
+      for (const k of Object.keys(v)) flatten(v[k], prefix ? `${prefix}.${k}` : k, out);
+    }
+  } else {
+    out[prefix] = v;
+  }
+}
 
 async function adminApi(req, res, u) {
   if (req.method !== "GET") return json(res, 405, { error: "method not allowed" });
@@ -220,7 +238,16 @@ async function adminApi(req, res, u) {
         "Content-Disposition": `attachment; filename="calmob-snapshots-${stamp}.json"`
       });
     }
-    const lines = [CSV_COLS.join(";"), ...rows.map((r) => CSV_COLS.map((c) => csvCell(r[c])).join(";"))];
+    const flats = rows.map((r) => { const f = {}; flatten(r.payload, "", f); return f; });
+    const paths = [...new Set(flats.flatMap((f) => Object.keys(f)))];
+    const cols = [...CSV_BASE_COLS, ...paths];
+    const lines = [
+      cols.join(";"),
+      ...rows.map((r, i) => [
+        ...CSV_BASE_COLS.map((c) => csvCell(r[c])),
+        ...paths.map((p) => csvCell(flats[i][p]))
+      ].join(";"))
+    ];
     return send(res, 200, "\uFEFF" + lines.join("\r\n"), {
       "Content-Type": "text/csv; charset=utf-8",
       "Content-Disposition": `attachment; filename="calmob-snapshots-${stamp}.csv"`
