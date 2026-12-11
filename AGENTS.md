@@ -6,7 +6,8 @@ see [README.md](README.md).
 ## What this is
 
 Static web app — **vanilla JS + native ES modules, no build step, no
-framework**. Deployed on GitHub Pages from `2raventure/cout-vehicule`.
+framework**. Production is self-hosted on leto at
+`https://cout-vehicule.abc-lab.dev/` (legacy mirror on GitHub Pages).
 UI content is French; amounts are EUR with `fr-FR` formatting.
 
 ## Repo & git flow
@@ -31,7 +32,11 @@ assets/img, favicon   binary assets
 data/*.json           reference datasets fetched at startup
 js/main.js            entry point — imports everything, binds events, init()
 test/*.test.mjs       node --test + jsdom (dev only)
-supabase/schema.sql   DDL for the snapshot store (applied manually)
+compose.yml           leto stack: postgres + api (Traefik labels, proxy net)
+.env.example          stack secrets template — .env never committed
+backend/server.js     node:http API: POST /snapshots ingest + /admin backoffice
+backend/admin/        static backoffice (Basic Auth via ADMIN_* env)
+backend/db/init.sql   calmob_snapshots DDL — runs on first cluster boot only
 ```
 
 `js/` dependency direction (keep it acyclic):
@@ -79,10 +84,11 @@ fails at `loadData()` (an error banner is shown by design). Use
 
 ## Integrations & secrets
 
-- `js/config.js` contains the Brevo form URL and the Supabase **publishable**
-  anon key. Both are public by design (the key is insert-only via RLS —
-  see `supabase/schema.sql`). Never add `service_role`/secret keys or any
-  other credential to the repo.
+- `js/config.js` contains the Brevo form URL and the snapshot store
+  endpoint (`STORE.URL` → `api.cout-vehicule.abc-lab.dev`, public
+  insert-only — no key embedded). Never add any credential to the repo.
+- Admin/DB credentials live only in the stack `.env` on leto
+  (`ADMIN_USER`, `ADMIN_PASSWORD`, `POSTGRES_PASSWORD` — chmod 600).
 - `services.js` calls are fire-and-forget — they must never throw into or
   block navigation. Consent gating: Brevo/PII only when a step-5 consent
   box is checked.
@@ -110,6 +116,8 @@ source dataset — don't hand-edit rows. Shapes are documented in the README.
 Merging `develop` → `main` runs `.github/workflows/release.yml`:
 tests → tag `vYYYY.MM.DD` + GitHub Release → Pages deploy (artifact =
 `index.html`, `calculateur_mobilite_2raventure.html` redirect stub,
-`assets/`, `data/`, `js/` only). Prerequisite, one-time:
-repo *Settings → Pages → Source = "GitHub Actions"*. After a release,
-verify <https://2raventure.github.io/cout-vehicule/>.
+`assets/`, `data/`, `js/` only — `backend/`, `compose.yml` stay out).
+Pages is a legacy mirror: production is the `main` checkout at
+`~/containers/cout-vehicule` on leto (`git pull && docker compose up -d
+--build` — see `backend/README.md`). After a release, verify
+<https://cout-vehicule.abc-lab.dev/>.

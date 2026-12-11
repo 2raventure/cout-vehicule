@@ -14,6 +14,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 const html = readFileSync(join(root, "index.html"), "utf8");
 
 let window;
+const fetchCalls = [];
 
 function click(el) {
   el.dispatchEvent(new window.MouseEvent("click", { bubbles: true }));
@@ -40,7 +41,8 @@ before(async () => {
   Object.defineProperty(globalThis, "navigator", { value: window.navigator, configurable: true });
   Object.defineProperty(globalThis, "location", { value: window.location, configurable: true });
 
-  globalThis.fetch = async (url) => {
+  globalThis.fetch = async (url, opts) => {
+    fetchCalls.push({ url: String(url), opts });
     const m = String(url).match(/^data\/(aom|aomdir|cp|dept|tc)\.json$/);
     if (m) {
       return {
@@ -140,6 +142,17 @@ test("step5 → Bilan : navigation + onglets + accordéons délégués", async (
   click(ach);
   assert.ok(ach.classList.contains("open"));
   assert.ok(ach.nextElementSibling.classList.contains("open"));
+});
+
+test("sendStore → POST vers l'API self-hosted /snapshots", async () => {
+  const { STORE } = await import("../js/config.js");
+  const call = fetchCalls.find((c) => c.url === STORE.URL + "/snapshots");
+  assert.ok(call, "aucun appel vers " + STORE.URL + "/snapshots");
+  assert.equal(call.opts.method, "POST");
+  assert.equal(call.opts.headers["Content-Type"], "application/json");
+  const row = JSON.parse(call.opts.body);
+  assert.match(row.session_id, /^[0-9a-f-]{36}$/);
+  assert.equal(typeof row.payload, "object");
 });
 
 test("bouton Retour depuis Bilan → étape 5", async () => {

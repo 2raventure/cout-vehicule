@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>CalMob — Backoffice</title>
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="top">
+  <h1>CalMob — Backoffice</h1>
+  <div class="actions">
+    <label class="chk" for="latest">
+      <input type="checkbox" id="latest"> Dernier snapshot par session
+    </label>
+    <button type="button" id="export_csv">Export CSV</button>
+    <button type="button" id="export_json">Export JSON</button>
+  </div>
+</header>
+<main>
+  <p id="summary" role="status"></p>
+  <div class="tbl-wrap">
+    <table id="snapshots">
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Email</th>
+          <th scope="col">CP</th>
+          <th scope="col">AOM</th>
+          <th scope="col">Secteur</th>
+          <th scope="col">Salariés</th>
+          <th scope="col">Coût mobilité</th>
+          <th scope="col">Consent.</th>
+          <th scope="col"><span class="sr">Détail</span></th>
+        </tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </div>
+  <section id="detail_wrap" hidden>
+    <h2>Snapshot <span id="detail_id"></span></h2>
+    <button type="button" id="detail_close">Fermer</button>
+    <pre id="detail"></pre>
+  </section>
+</main>
+<script src="admin.js" defer></script>
+</body>
+</html>

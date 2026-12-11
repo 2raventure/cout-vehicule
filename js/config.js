@@ -14,14 +14,11 @@ export const BREVO = {
   }
 };
 
-// STORE — archivage du bilan dans Supabase (étape 6)
-// PostgREST upsert sur la table `calmob_snapshots` (cf. supabase/schema.sql).
-// URL = URL du projet ; KEY = clé publishable — lecture impossible grâce au
-// RLS (INSERT/UPDATE uniquement). Laisser vide pour désactiver l'envoi.
+// STORE — archivage du bilan via l'API self-hosted (étape 6)
+// POST {URL}/snapshots — endpoint public, insertion seule (aucune lecture
+// possible). Pas de clé à embarquer. Laisser vide pour désactiver l'envoi.
 export const STORE = {
-  URL: "https://iczoapexdzjnlebejnsj.supabase.co",
-  KEY: "sb_publishable_6BZmIpFyFPN0CjfV__Fv8A_r6OmUonz",
-  TABLE: "calmob_snapshots"
+  URL: "https://api.cout-vehicule.abc-lab.dev"
 };
 
 // Vélo : moyenne pondérée arceaux couverts 80€ / abris 650€ / consignes 1200€ — cofinancement moyen 40%

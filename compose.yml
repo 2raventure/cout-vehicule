@@ -1,0 +1,74 @@
+# CalMob — stack self-hosted sur leto (remplace Supabase)
+# - front statique + backoffice : https://cout-vehicule.abc-lab.dev
+# - ingestion snapshots         : https://api.cout-vehicule.abc-lab.dev
+#
+# Déployé depuis un checkout du repo (branche main) :
+#   git pull && docker compose up -d --build
+services:
+  db:
+    image: postgres:18-alpine
+    container_name: calmob-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: calmob
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: calmob
+    mem_limit: ${DB_MEM_LIMIT:-256m}
+    volumes:
+      - ./db:/var/lib/postgresql/data
+      # init.sql ne s'exécute qu'à la création du cluster (./db vide)
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    networks:
+      - internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U calmob -d calmob"]
+      retries: 5
+      start_period: 10s
+      interval: 5s
+      timeout: 5s
+
+  api:
+    build: ./backend
+    container_name: calmob-api
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://calmob:${POSTGRES_PASSWORD}@db:5432/calmob
+      ADMIN_USER: ${ADMIN_USER}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS}
+      FRONT_DIR: /srv/front
+      PORT: 3000
+    mem_limit: ${API_MEM_LIMIT:-128m}
+    volumes:
+      # repo complet en lecture seule — le front est servi tel quel,
+      # allowlist côté serveur (index.html, assets/, data/, js/)
+      - ./:/srv/front:ro
+    networks:
+      - internal
+      - proxy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://localhost:3000/healthz >/dev/null 2>&1 || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    labels:
+      - traefik.enable=true
+      - traefik.docker.network=proxy
+      - traefik.http.services.calmob.loadbalancer.server.port=3000
+      - traefik.http.routers.calmob.rule=Host(`cout-vehicule.abc-lab.dev`)
+      - traefik.http.routers.calmob.entrypoints=websecure
+      - traefik.http.routers.calmob.tls=true
+      - traefik.http.routers.calmob.tls.certresolver=letsencrypt
+      - traefik.http.routers.calmob-api.rule=Host(`api.cout-vehicule.abc-lab.dev`)
+      - traefik.http.routers.calmob-api.entrypoints=websecure
+      - traefik.http.routers.calmob-api.tls=true
+      - traefik.http.routers.calmob-api.tls.certresolver=letsencrypt
+
+networks:
+  internal:
+  proxy:
+    external: true
