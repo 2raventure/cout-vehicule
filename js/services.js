@@ -1,6 +1,6 @@
 // ─── SERVICES EXTERNES ───────────────────────────────────────────────────────
 // Brevo : envoi des coordonnées (étape 5, avec consentement)
-// Supabase : snapshot complet du bilan (étape 6, silencieux)
+// API self-hosted : snapshot complet du bilan (étape 6, silencieux)
 
 import { BREVO, STORE } from "./config.js";
 import { fv, normTel } from "./utils.js";
@@ -101,7 +101,7 @@ export function sendBrevo(done) {
   } catch (e) { clearTimeout(timer); brevoSending = false; done(false); }
 }
 
-// ─── STORE — snapshot complet (étapes 1–6) vers Supabase ──────────────────────
+// ─── STORE — snapshot complet (étapes 1–6) vers l'API self-hosted ─────────────
 // Une ligne par envoi (append-only), à chaque arrivée sur le Bilan si le
 // snapshot a changé. Les coordonnées (PII) ne sont incluses que si au
 // moins un consentement de l'étape 5 est coché — sinon ligne anonyme.
@@ -171,7 +171,7 @@ function storePayload() {
 }
 
 export function sendStore() {
-  if (!STORE.URL || !STORE.KEY) return;
+  if (!STORE.URL) return;
   const row = storePayload();
   const p = row.payload;
   const sig = storeSessionId + "|" + JSON.stringify([p.contact, p.geo, p.inputs, p.results, p.eco, p.meta]);
@@ -179,16 +179,11 @@ export function sendStore() {
   storeSending = true;
   lastStoreSig = sig;
   setTimeout(() => { storeSending = false; }, 15000);
-  fetch(STORE.URL + "/rest/v1/" + STORE.TABLE, {
+  fetch(STORE.URL + "/snapshots", {
     method: "POST",
     keepalive: true,
-    headers: {
-      "apikey": STORE.KEY,
-      "Authorization": "Bearer " + STORE.KEY,
-      "Content-Type": "application/json",
-      "Prefer": "return=minimal"
-    },
-    body: JSON.stringify([row])
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(row)
   }).catch((e) => { console.warn("CalMob store:", e); lastStoreSig = ""; })
     .then(() => { storeSending = false; });
 }
