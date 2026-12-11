@@ -6,7 +6,8 @@ Structure → Déplacements → Flotte & Budget → RH → Contact → Bilan) pr
 an employer mobility assessment: estimated mobility costs, a savings action
 plan, and regulatory obligations (PDME).
 
-Deployed on GitHub Pages: <https://2raventure.github.io/cout-vehicule/>
+Deployed on leto (self-hosted): <https://cout-vehicule.abc-lab.dev/>
+(legacy mirror on GitHub Pages: <https://2raventure.github.io/cout-vehicule/>)
 
 ## Structure
 
@@ -32,12 +33,17 @@ js/                 ES modules (loaded by index.html via js/main.js)
   calc.js           moteur de calcul
   render.js         rendus DOM (KPI, obligations, ressources, FAQ)
   eco.js            plan d'action (leviers, économies)
-  services.js       Brevo (étape 5) + Supabase store (étape 6)
+  services.js       Brevo (étape 5) + snapshot store (étape 6)
   nav.js            stepper, onglets, accordéons
   pdf.js            export PDF du bilan
   main.js           bootstrap : loadData → bindings → init
 test/               smoke tests (node --test + jsdom, dev only)
-supabase/schema.sql DDL for the calmob_snapshots cold-store table + RLS
+backend/            stack self-hosted (leto) — voir backend/README.md
+  server.js         API node:http : ingestion /snapshots + backoffice /admin
+  admin/            backoffice statique (Basic Auth, export CSV/JSON)
+  db/init.sql       DDL calmob_snapshots (init du cluster postgres)
+compose.yml         stack docker : postgres + api (Traefik labels)
+.env.example        template des secrets (POSTGRES_PASSWORD, ADMIN_*)
 ```
 
 ## Dev
@@ -63,14 +69,12 @@ npm test             # node --test test/*.test.mjs
 - Daily work happens on **`develop`** (or feature branches merged into it).
 - Merging `develop` → **`main`** triggers `.github/workflows/release.yml`:
   smoke tests → tag `vYYYY.MM.DD` (+ GitHub Release with auto notes) →
-  deploy to GitHub Pages.
+  deploy to GitHub Pages (legacy mirror — production is on leto).
 - `.github/workflows/ci.yml` runs the same smoke tests on pushes to
   `develop` and on pull requests.
-- **Prerequisite (one-time)**: set *Settings → Pages → Source = "GitHub
-  Actions"* on `2raventure/cout-vehicule`. The deploy job publishes only
-  `index.html`, `calculateur_mobilite_2raventure.html` (redirect stub to
-  `/cout-vehicule/`), `assets/`, `data/`, `js/` (README, tests and
-  `supabase/` stay out of the public artifact).
+- **Production deploy** (leto): the `main` checkout at
+  `~/containers/cout-vehicule` serves the front + API — see
+  [backend/README.md](backend/README.md) (`git pull && docker compose up -d --build`).
 
 ## Integrations
 
@@ -80,12 +84,13 @@ npm test             # node --test test/*.test.mjs
   record which. Unchecked boxes or invalid email = nothing sent.
 - **Snapshot store** (step 6): on reaching the Bilan step, a full session
   snapshot (all inputs, computed results, action-plan selections) is
-  appended to Supabase (`STORE` in `js/config.js`). Contact fields (PII)
-  are only included when at least one consent box is checked; otherwise
-  the row is anonymous. Silent, never blocks navigation.
+  appended to the self-hosted store (`STORE` in `js/config.js` →
+  `POST https://api.cout-vehicule.abc-lab.dev/snapshots`). Contact fields
+  (PII) are only included when at least one consent box is checked;
+  otherwise the row is anonymous. Silent, never blocks navigation.
 - Content is in French; cost figures are in EUR with `fr-FR` formatting.
 
-## Data store (Supabase)
+## Data store (self-hosted Postgres on leto)
 
 Every session that reaches the Bilan step is stored in `calmob_snapshots` —
 a cold store for later analysis (SQL, exports, BI tools). Rows are
@@ -99,27 +104,29 @@ flag which.
 Row shape: a few queryable columns (`email`, `code_postal`, `aom`,
 `secteur`, `nb_sal`, `grand_total`, `consent_*`, timestamps) plus a
 `payload` jsonb column holding the complete snapshot — `contact`, `geo`,
-`inputs`, `results`, `eco`, `meta`.
+`inputs`, `results`, `eco`, `meta`. DDL: [`backend/db/init.sql`](backend/db/init.sql).
 
-### Setup (one-time)
+### Backoffice
 
-1. Create a free [Supabase](https://supabase.com) project.
-2. SQL Editor → run [`supabase/schema.sql`](supabase/schema.sql).
-3. Settings → API → copy the **Project URL** and the **`anon` `public`**
-   key into `STORE.URL` / `STORE.KEY` in `js/config.js` (leave empty to
-   disable).
-4. Push to `main` — GitHub Pages redeploys automatically.
+`https://cout-vehicule.abc-lab.dev/admin` — Basic Auth (credentials in the
+stack `.env` on leto). Snapshot list (option "latest per session"),
+per-row JSON detail, CSV/JSON export (`;`-delimited CSV with UTF-8 BOM,
+Excel-FR friendly).
+
+### Setup (leto)
+
+See [backend/README.md](backend/README.md): checkout at
+`~/containers/cout-vehicule` on `main`, `.env` from `.env.example`,
+`docker compose up -d --build`. Includes the Supabase → Postgres
+migration procedure.
 
 ### Security notes
 
-- The `publishable` key is public by design; grants + RLS give it **INSERT
-  only — no SELECT/UPDATE**, so nobody can read or modify the table with
-  the key embedded in the widget.
-- Reads require the `service_role`/`secret` key or the SQL Editor
-  (dashboard) — keep the secret key out of the repo and the widget.
-- Endpoint is publicly writable (same exposure as the Brevo form URL):
-  junk inserts are possible. Rows can't be read back or altered, and
-  `session_id` is a random UUID per page load.
+- `POST /snapshots` is publicly writable (same exposure as the former
+  Supabase publishable endpoint): junk inserts are possible, mitigated by
+  a 512 KB body cap and minimal validation. Rows can't be read back or
+  altered — reads go through `/admin/api/*` behind Basic Auth only.
+- No key is embedded in the widget anymore.
 
 ### Querying
 
@@ -142,13 +149,10 @@ from public.calmob_snapshots;
 ### Manual test
 
 ```bash
-curl -X POST "https://<project-ref>.supabase.co/rest/v1/calmob_snapshots" \
-  -H "apikey: <publishable-key>" \
-  -H "Authorization: Bearer <publishable-key>" \
+curl -X POST "https://api.cout-vehicule.abc-lab.dev/snapshots" \
   -H "Content-Type: application/json" \
-  -H "Prefer: return=minimal" \
-  -d '[{"session_id": "'"$(uuidgen)"'", "consent_aom": true, "payload": {"v":1}}]'
-# → 201. A GET on the same URL returns 401 (write-only).
+  -d '{"session_id": "'"$(uuidgen)"'", "consent_aom": true, "payload": {"v":1}}'
+# → 204. Reads require /admin/* Basic Auth.
 ```
 
 ## Embed
