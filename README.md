@@ -7,7 +7,7 @@ an employer mobility assessment: estimated mobility costs, a savings action
 plan, and regulatory obligations (PDME).
 
 Deployed on leto (self-hosted): <https://cout-vehicule.abc-lab.dev/>
-(legacy mirror on GitHub Pages: <https://2raventure.github.io/cout-vehicule/>)
+(frozen legacy copy on GitHub Pages: <https://2raventure.github.io/cout-vehicule/>)
 
 ## Structure
 
@@ -69,12 +69,13 @@ npm test             # node --test test/*.test.mjs
 - Daily work happens on **`develop`** (or feature branches merged into it).
 - Merging `develop` → **`main`** triggers `.github/workflows/release.yml`:
   smoke tests → tag `vYYYY.MM.DD` (+ GitHub Release with auto notes) →
-  deploy to GitHub Pages (legacy mirror — production is on leto).
+  SSH deploy on leto (`git pull && docker compose up -d --build` in
+  `~/containers/cout-vehicule`).
 - `.github/workflows/ci.yml` runs the same smoke tests on pushes to
   `develop` and on pull requests.
-- **Production deploy** (leto): the `main` checkout at
-  `~/containers/cout-vehicule` serves the front + API — see
-  [backend/README.md](backend/README.md) (`git pull && docker compose up -d --build`).
+- **Prerequisite**: `LETO_SSH_KEY` repo secret — ed25519 private key whose
+  public key is in `~debian/.ssh/authorized_keys` on leto (sshd :2001).
+- See [backend/README.md](backend/README.md) for the stack itself.
 
 ## Integrations
 

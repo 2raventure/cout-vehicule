@@ -2,11 +2,12 @@ name: Release & Deploy
 
 # Pipeline de release officielle : chaque push sur main (merge de develop)
 # lance les tests, crée un tag daté + une GitHub Release, puis déploie
-# sur GitHub Pages.
+# sur leto via SSH (git pull + docker compose up -d --build dans
+# ~/containers/cout-vehicule).
 #
-# Prérequis : Settings → Pages → Source = "GitHub Actions" sur le dépôt.
-# (Si la source reste en mode legacy "Deploy from a branch", supprimer le
-# job deploy — la branche main est déjà publiée automatiquement.)
+# Prérequis : secret LETO_SSH_KEY — clé privée ed25519 dont la publique est
+# dans ~debian/.ssh/authorized_keys sur leto (sshd :2001). La clé hôte est
+# pinnée dans ~/.ssh/known_hosts ci-dessous (ssh-keyscan -p 2001).
 
 on:
   push:
@@ -15,8 +16,6 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
   group: release
@@ -65,27 +64,17 @@ jobs:
 
   deploy:
     needs: release
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
-    permissions:
-      pages: write
-      id-token: write
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Collect site files
+      - name: Setup SSH
         run: |
-          mkdir _site
-          cp index.html calculateur_mobilite_2raventure.html .nojekyll _site/
-          cp -r assets data js _site/
-      - name: Setup Pages
-        uses: actions/configure-pages@v5
-      - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: "_site"
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@v4
+          mkdir -p ~/.ssh
+          cat > ~/.ssh/known_hosts <<'EOF'
+          [leto.abc-lab.dev]:2001 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC30Arr25e+6a+SFkk76j+BE3KFQOVn7aN8nSsVjEw38
+          EOF
+          echo "${{ secrets.LETO_SSH_KEY }}" > ~/.ssh/leto_deploy
+          chmod 600 ~/.ssh/leto_deploy
+      - name: Deploy on leto
+        run: |
+          ssh -i ~/.ssh/leto_deploy -p 2001 debian@leto.abc-lab.dev \
+            'cd ~/containers/cout-vehicule && git pull && docker compose up -d --build'

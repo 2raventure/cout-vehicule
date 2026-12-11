@@ -114,10 +114,10 @@ source dataset — don't hand-edit rows. Shapes are documented in the README.
 ## Release
 
 Merging `develop` → `main` runs `.github/workflows/release.yml`:
-tests → tag `vYYYY.MM.DD` + GitHub Release → Pages deploy (artifact =
-`index.html`, `calculateur_mobilite_2raventure.html` redirect stub,
-`assets/`, `data/`, `js/` only — `backend/`, `compose.yml` stay out).
-Pages is a legacy mirror: production is the `main` checkout at
-`~/containers/cout-vehicule` on leto (`git pull && docker compose up -d
---build` — see `backend/README.md`). After a release, verify
-<https://cout-vehicule.abc-lab.dev/>.
+tests → tag `vYYYY.MM.DD` + GitHub Release → **SSH deploy on leto**
+(`git pull && docker compose up -d --build` in
+`~/containers/cout-vehicule`, which tracks `main`). Requires the
+`LETO_SSH_KEY` repo secret (ed25519 key authorized for `debian@leto`
+on sshd :2001; host key is pinned in the workflow). The old GitHub
+Pages copy is frozen — it's no longer deployed. After a release,
+verify <https://cout-vehicule.abc-lab.dev/>.
